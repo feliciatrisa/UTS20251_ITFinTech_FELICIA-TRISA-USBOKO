@@ -22,7 +22,7 @@ function isCheckoutBody(v: unknown): v is CheckoutBody {
   );
 }
 
-async function createXenditInvoice(externalId: string, amount: number, email: string) {
+async function createXenditInvoice(externalId: string, amount: number, email: string, phone?: string) {
   const secret = process.env.XENDIT_SECRET_KEY;
   const base = process.env.NEXT_PUBLIC_BASE_URL;
   if (!secret || !base) {
@@ -30,20 +30,29 @@ async function createXenditInvoice(externalId: string, amount: number, email: st
   }
   const auth = Buffer.from(`${secret}:`).toString("base64");
 
+  const invoiceData: any = {
+    external_id: externalId,
+    amount,
+    payer_email: email,
+    success_redirect_url: `${base}/payment/${externalId}`,
+    failure_redirect_url: `${base}/payment/${externalId}?fail=1`,
+    currency: "IDR",
+  };
+
+  // Add phone number to metadata if available
+  if (phone) {
+    invoiceData.metadata = {
+      phone_number: phone
+    };
+  }
+
   const resp = await fetch("https://api.xendit.co/v2/invoices", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Basic ${auth}`,
     },
-    body: JSON.stringify({
-      external_id: externalId,
-      amount,
-      payer_email: email,
-      success_redirect_url: `${base}/payment/${externalId}`,
-      failure_redirect_url: `${base}/payment/${externalId}?fail=1`,
-      currency: "IDR",
-    }),
+    body: JSON.stringify(invoiceData),
   });
 
   const status = resp.status;
@@ -144,37 +153,43 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse): Promise
 
   const orderId = String(order._id);
 
-  // Send WhatsApp notification for checkout
-  try {
-    const user = await User.findById(userId);
-    if (user && user.phone) {
-      // Prepare items for WhatsApp message
-      const itemsForMessage = items.map(item => {
-        const product = products.find(p => String(p._id) === item.productId);
-        return {
-          name: product?.name || 'Unknown Product',
-          qty: item.qty,
-          price: product?.price || 0
-        };
-      });
-
-      await whatsappService.sendCheckoutNotification(user.phone, itemsForMessage, amount);
-    }
-  } catch (whatsappError) {
-    console.error('Failed to send WhatsApp checkout notification:', whatsappError);
-    // Continue with the process even if WhatsApp fails
-  }
-
   // Buat invoice Xendit (jika env tersedia)
+  let invoiceUrl: string | undefined;
   try {
-    const { invoiceUrl, status, raw } = await createXenditInvoice(orderId, amount, email);
+    // Get user phone number first
+    const user = await User.findById(userId);
+    const userPhone = user?.phone;
+    
+    const xenditResult = await createXenditInvoice(orderId, amount, email, userPhone);
+    invoiceUrl = xenditResult.invoiceUrl;
+    
+    // Send WhatsApp notification for checkout with payment link
+    try {
+      if (user && user.phone) {
+        // Prepare items for WhatsApp message
+        const itemsForMessage = items.map(item => {
+          const product = products.find(p => String(p._id) === item.productId);
+          return {
+            name: product?.name || 'Unknown Product',
+            qty: item.qty,
+            price: product?.price || 0
+          };
+        });
+
+        await whatsappService.sendCheckoutNotification(user.phone, itemsForMessage, amount, invoiceUrl);
+      }
+    } catch (whatsappError) {
+      console.error('Failed to send WhatsApp checkout notification:', whatsappError);
+      // Continue with the process even if WhatsApp fails
+    }
+
     if (!invoiceUrl) {
       res.status(200).json({
         ok: true,
         orderId,
         invoiceUrl: null,
-        xenditStatus: status,
-        xendit: raw,
+        xenditStatus: xenditResult.status,
+        xendit: xenditResult.raw,
       });
       return;
     }

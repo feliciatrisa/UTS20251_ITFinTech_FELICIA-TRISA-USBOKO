@@ -72,7 +72,7 @@ export default function CheckoutPage() {
 
         const userData = await response.json();
         setUser(userData.user);
-        setEmail(userData.user.phone + '@example.com'); // Set default email based on phone
+        setEmail(userData.user.phone + '@gmail.com'); // Set default email based on phone
         
         // Load user-specific cart after authentication
         loadUserCart(userData.user.phone);
@@ -191,10 +191,16 @@ export default function CheckoutPage() {
       }
 
       if (data?.invoiceUrl) {
-        window.location.href = data.invoiceUrl;
+        // Open Xendit payment in new tab
+        window.open(data.invoiceUrl, '_blank');
+        // Redirect current tab to index page
+        router.push('/');
         return;
       }
-      window.location.href = `/payment/${data.orderId}`;
+      // Open payment page in new tab
+      window.open(`/payment/${data.orderId}`, '_blank');
+      // Redirect current tab to index page
+      router.push('/');
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);
       alert(`Network/Unexpected error: ${message}`);

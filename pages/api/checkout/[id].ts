@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { dbConnect } from "../../../lib/mongodb";
 import Checkout from "../../../models/Checkout";
 
-// tipe data checkout saat di-lean
+// tipe data checkout saat di-lean dengan user data
 type CheckoutLean = {
   _id: string;
   email?: string;
@@ -11,6 +11,10 @@ type CheckoutLean = {
   status: "PENDING" | "LUNAS";
   invoiceId?: string;
   paymentLink?: string;
+  userId: {
+    _id: string;
+    phone: string;
+  };
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -21,9 +25,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const id = Array.isArray(q.id) ? q.id[0] : q.id;
   if (!id) return res.status(400).json({ error: "missing id" });
 
-  // beri tipe hasil lean supaya TS tahu ada 'status'
-  const data = await Checkout.findById(id).lean<CheckoutLean>();
+  // populate userId untuk mendapatkan nomor telepon
+  const data = await Checkout.findById(id)
+    .populate('userId', 'phone')
+    .lean<CheckoutLean>();
   if (!data) return res.status(404).json({ error: "Not found" });
 
-  return res.json({ status: data.status, data });
+  return res.json({ 
+    status: data.status, 
+    data,
+    phone: data.userId?.phone // tambahkan phone number di response
+  });
 }

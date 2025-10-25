@@ -20,7 +20,14 @@ Aplikasi ini telah diintegrasikan dengan Twilio untuk mengirim notifikasi WhatsA
 4. Catat nomor WhatsApp Sandbox (biasanya +1 415 523 8886)
 
 ### 3. Konfigurasi Environment Variables
-Buat file `.env.local` dan tambahkan:
+Buat file `.env.local` menggunakan bash dan tambahkan:
+
+```bash
+# Create .env.local file using bash
+touch .env.local
+
+# Edit the file and add these variables:
+```
 
 ```env
 # Twilio Configuration
@@ -31,6 +38,28 @@ TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
 # Other existing variables...
 MONGODB_URI=your_mongodb_uri
 JWT_SECRET=your_jwt_secret
+```
+
+## Testing Commands (Use Bash)
+
+```bash
+# Test WhatsApp setup
+node check-whatsapp-setup.js
+
+# Test OTP WhatsApp
+node test-otp-whatsapp.js
+
+# Test checkout notification
+node test-checkout-notification.js
+
+# Test payment webhook
+node test-payment-webhook.js
+
+# Debug environment variables
+node debug-whatsapp-env.js
+
+# Create admin user
+npm run create-admin
 ```
 
 ## Fitur WhatsApp yang Diimplementasi

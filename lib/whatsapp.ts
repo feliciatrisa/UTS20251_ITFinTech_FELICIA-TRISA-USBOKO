@@ -70,8 +70,50 @@ class WhatsAppService {
         messageId: twilioMessage.sid
       };
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('WhatsApp OTP send error:', error);
+      
+      // Handle specific Twilio errors
+      if (error.status && error.code) {
+        switch (error.code) {
+          case 63038:
+            return {
+              success: false,
+              error: 'Daily message limit exceeded. Please try again tomorrow or contact support.'
+            };
+          case 63003:
+            return {
+              success: false,
+              error: 'Account suspended. Please contact support.'
+            };
+          case 21211:
+            return {
+              success: false,
+              error: 'Invalid phone number format.'
+            };
+          case 21408:
+            return {
+              success: false,
+              error: 'Permission to send messages to this number is required.'
+            };
+          case 21610:
+            return {
+              success: false,
+              error: 'Message cannot be sent to this number.'
+            };
+          case 30007:
+            return {
+              success: false,
+              error: 'Message delivery failed. Please check the phone number.'
+            };
+          default:
+            return {
+              success: false,
+              error: `WhatsApp service error (${error.code}): ${error.message || 'Unknown error'}`
+            };
+        }
+      }
+      
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error'
@@ -109,20 +151,47 @@ class WhatsAppService {
   /**
    * Create checkout notification message template
    */
-  private createCheckoutMessage(items: any[], total: number): string {
+  private createCheckoutMessage(items: any[], total: number, paymentLink?: string): string {
     let itemsList = '';
     items.forEach((item, index) => {
       itemsList += `${index + 1}. ${item.name} - Qty: ${item.qty} - Rp ${item.price.toLocaleString('id-ID')}\n`;
     });
 
-    return `🛒 *Checkout Berhasil!*\n\nItem yang dibeli:\n${itemsList}\n💰 *Total: Rp ${total.toLocaleString('id-ID')}*\n\nTerima kasih telah berbelanja! Silakan lakukan pembayaran untuk menyelesaikan pesanan Anda.\n\n- Payment Gateway System`;
+    let message = `🛒 *Checkout Berhasil!*\n\nItem yang dibeli:\n${itemsList}\n💰 *Total: Rp ${total.toLocaleString('id-ID')}*\n\nTerima kasih telah berbelanja! Silakan lakukan pembayaran untuk menyelesaikan pesanan Anda.`;
+    
+    if (paymentLink) {
+      message += `\n\n🔗 *Link Pembayaran:*\n${paymentLink}`;
+    }
+    
+    message += `\n\n- Payment Gateway System`;
+    
+    return message;
   }
 
   /**
    * Create payment confirmation message template
    */
-  private createPaymentMessage(orderId: string, amount: number): string {
-    return `✅ *Pembayaran Berhasil!*\n\nOrder ID: ${orderId}\n💰 Jumlah: Rp ${amount.toLocaleString('id-ID')}\n\nTerima kasih! Pembayaran Anda telah berhasil diproses. Pesanan Anda akan segera diproses.\n\n- Payment Gateway System`;
+  private createPaymentMessage(orderId: string, amount: number, invoiceId?: string): string {
+    let message = `🎉 *PEMBAYARAN BERHASIL!* ✅\n\n`;
+    
+    if (invoiceId) {
+      message += `📄 *Invoice ID:* ${invoiceId}\n`;
+    }
+    
+    message += `🆔 *Order ID:* ${orderId}\n`;
+    message += `💰 *Jumlah Dibayar:* Rp ${amount.toLocaleString('id-ID')}\n`;
+    message += `📅 *Tanggal:* ${new Date().toLocaleString('id-ID', { 
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: 'long', 
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })}\n\n`;
+    message += `✨ *Terima kasih!* Pembayaran Anda telah berhasil diproses. Pesanan Anda akan segera diproses.\n\n`;
+    message += `- Payment Gateway System`;
+    
+    return message;
   }
 
   /**
@@ -146,12 +215,13 @@ class WhatsAppService {
    * @param phoneNumber - Phone number in international format
    * @param items - Array of checkout items
    * @param total - Total amount
+   * @param paymentLink - Optional payment link from Xendit
    * @returns Promise<SendOTPResult>
    */
-  async sendCheckoutNotification(phoneNumber: string, items: any[], total: number): Promise<SendOTPResult> {
+  async sendCheckoutNotification(phoneNumber: string, items: any[], total: number, paymentLink?: string): Promise<SendOTPResult> {
     try {
       const formattedPhone = this.formatPhoneNumber(phoneNumber);
-      const message = this.createCheckoutMessage(items, total);
+      const message = this.createCheckoutMessage(items, total, paymentLink);
 
       if (process.env.NODE_ENV === 'development') {
         console.log(`[WhatsApp Checkout] Sending to ${formattedPhone}`);
@@ -176,8 +246,150 @@ class WhatsAppService {
         messageId: twilioMessage.sid
       };
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('WhatsApp checkout notification error:', error);
+      
+      // Handle specific Twilio errors
+      if (error.status && error.code) {
+        switch (error.code) {
+          case 63038:
+            return {
+              success: false,
+              error: 'Daily message limit exceeded. Please try again tomorrow or contact support.'
+            };
+          case 63003:
+            return {
+              success: false,
+              error: 'Account suspended. Please contact support.'
+            };
+          case 21211:
+            return {
+              success: false,
+              error: 'Invalid phone number format.'
+            };
+          case 21408:
+            return {
+              success: false,
+              error: 'Permission to send messages to this number is required.'
+            };
+          case 21610:
+            return {
+              success: false,
+              error: 'Message cannot be sent to this number.'
+            };
+          case 30007:
+            return {
+              success: false,
+              error: 'Message delivery failed. Please check the phone number.'
+            };
+          default:
+            return {
+              success: false,
+              error: `WhatsApp service error (${error.code}): ${error.message || 'Unknown error'}`
+            };
+        }
+      }
+      
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
+  }
+
+  /**
+   * Send custom message via WhatsApp
+   * @param phoneNumber - Phone number in international format
+   * @param message - Custom message to send
+   * @returns Promise<SendOTPResult>
+   */
+  async sendMessage(phoneNumber: string, message: string): Promise<SendOTPResult> {
+    try {
+      const formattedPhone = this.formatPhoneNumber(phoneNumber);
+
+      // Always log for debugging (both dev and production)
+      console.log(`[WhatsApp Custom] Environment: ${process.env.NODE_ENV}`);
+      console.log(`[WhatsApp Custom] Sending to: ${formattedPhone}`);
+      console.log(`[WhatsApp Custom] From: ${this.config.fromNumber}`);
+      console.log(`[WhatsApp Custom] Client initialized: ${!!this.client}`);
+      
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`[WhatsApp Custom] Message: ${message}`);
+      }
+
+      if (!this.client) {
+        console.error('[WhatsApp Custom] Twilio client not initialized');
+        console.error('[WhatsApp Custom] Account SID:', this.config.accountSid ? 'Set' : 'Missing');
+        console.error('[WhatsApp Custom] Auth Token:', this.config.authToken ? 'Set' : 'Missing');
+        return {
+          success: false,
+          error: 'WhatsApp service not configured - Twilio credentials missing'
+        };
+      }
+
+      console.log('[WhatsApp Custom] Attempting to send message via Twilio...');
+      const twilioMessage = await this.client.messages.create({
+        body: message,
+        from: `whatsapp:${this.config.fromNumber!}`,
+        to: `whatsapp:+${formattedPhone}`
+      });
+
+      console.log('[WhatsApp Custom] Message sent successfully:', twilioMessage.sid);
+      return {
+        success: true,
+        messageId: twilioMessage.sid
+      };
+
+    } catch (error: any) {
+      console.error('WhatsApp custom message error:', error);
+      console.error('Error details:', {
+        code: error.code,
+        status: error.status,
+        message: error.message,
+        moreInfo: error.moreInfo
+      });
+      
+      // Handle specific Twilio errors
+      if (error.status && error.code) {
+        switch (error.code) {
+          case 63038:
+            return {
+              success: false,
+              error: 'Daily message limit exceeded. Please try again tomorrow or contact support.'
+            };
+          case 63003:
+            return {
+              success: false,
+              error: 'Account suspended. Please contact support.'
+            };
+          case 21211:
+            return {
+              success: false,
+              error: 'Invalid phone number format.'
+            };
+          case 21408:
+            return {
+              success: false,
+              error: 'Permission to send messages to this number is required.'
+            };
+          case 21610:
+            return {
+              success: false,
+              error: 'Message cannot be sent to this number.'
+            };
+          case 30007:
+            return {
+              success: false,
+              error: 'Message delivery failed. Please check the phone number.'
+            };
+          default:
+            return {
+              success: false,
+              error: `WhatsApp service error (${error.code}): ${error.message || 'Unknown error'}`
+            };
+        }
+      }
+      
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error'
@@ -190,12 +402,13 @@ class WhatsAppService {
    * @param phoneNumber - Phone number in international format
    * @param orderId - Order ID
    * @param amount - Payment amount
+   * @param invoiceId - Optional invoice ID from Xendit
    * @returns Promise<SendOTPResult>
    */
-  async sendPaymentConfirmation(phoneNumber: string, orderId: string, amount: number): Promise<SendOTPResult> {
+  async sendPaymentConfirmation(phoneNumber: string, orderId: string, amount: number, invoiceId?: string): Promise<SendOTPResult> {
     try {
       const formattedPhone = this.formatPhoneNumber(phoneNumber);
-      const message = this.createPaymentMessage(orderId, amount);
+      const message = this.createPaymentMessage(orderId, amount, invoiceId);
 
       if (process.env.NODE_ENV === 'development') {
         console.log(`[WhatsApp Payment] Sending to ${formattedPhone}`);
@@ -220,8 +433,50 @@ class WhatsAppService {
         messageId: twilioMessage.sid
       };
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('WhatsApp payment confirmation error:', error);
+      
+      // Handle specific Twilio errors
+      if (error.status && error.code) {
+        switch (error.code) {
+          case 63038:
+            return {
+              success: false,
+              error: 'Daily message limit exceeded. Please try again tomorrow or contact support.'
+            };
+          case 63003:
+            return {
+              success: false,
+              error: 'Account suspended. Please contact support.'
+            };
+          case 21211:
+            return {
+              success: false,
+              error: 'Invalid phone number format.'
+            };
+          case 21408:
+            return {
+              success: false,
+              error: 'Permission to send messages to this number is required.'
+            };
+          case 21610:
+            return {
+              success: false,
+              error: 'Message cannot be sent to this number.'
+            };
+          case 30007:
+            return {
+              success: false,
+              error: 'Message delivery failed. Please check the phone number.'
+            };
+          default:
+            return {
+              success: false,
+              error: `WhatsApp service error (${error.code}): ${error.message || 'Unknown error'}`
+            };
+        }
+      }
+      
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error'

@@ -2,9 +2,13 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+First, run the development server using bash:
 
 ```bash
+# Install dependencies
+npm install
+
+# Run development server
 npm run dev
 # or
 yarn dev
@@ -12,6 +16,15 @@ yarn dev
 pnpm dev
 # or
 bun dev
+
+# Create admin user (run in bash)
+npm run create-admin
+
+# Test WhatsApp setup (run in bash)
+node check-whatsapp-setup.js
+
+# Test payment webhook (run in bash)
+node test-payment-webhook.js
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.

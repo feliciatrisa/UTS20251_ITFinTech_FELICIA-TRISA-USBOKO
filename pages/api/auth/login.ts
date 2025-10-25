@@ -90,8 +90,13 @@ export default async function handler(
     
     if (!whatsappResult.success) {
       console.error('Failed to send WhatsApp OTP:', whatsappResult.error);
-      // In production, you might want to return an error here
-      // For now, we'll continue and log the OTP for development
+      
+      // // Return specific error message to user
+      // return res.status(400).json({
+      //   message: `Gagal mengirim OTP: ${whatsappResult.error}`,
+      //   error: "otp_send_failed",
+      //   fallbackMessage: "Silakan coba lagi nanti atau hubungi customer service untuk bantuan."
+      // });
     }
 
     console.log(`OTP for ${phone}: ${otp}`); // For development

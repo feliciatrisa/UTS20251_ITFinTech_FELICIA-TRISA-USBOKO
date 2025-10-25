@@ -42,7 +42,7 @@ async function checkSandboxStatus() {
         console.log('   • Look for instructions like "join shadow-thumb"');
         console.log('');
         console.log('4. Wait for confirmation message from Twilio');
-        console.log('5. Then test again with: node test-whatsapp.js');
+        console.log('5. Then test again with bash: node test-whatsapp.js');
         console.log('');
         
         // Check if we can get sandbox info

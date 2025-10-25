@@ -91,11 +91,12 @@ async function runAllChecks() {
     await checkWhatsAppSandbox();
     await testBasicSMS();
     
-    console.log('\n🎯 Next Steps:');
+    console.log('\n🎯 Next Steps (Use Bash):');
     console.log('1. Setup WhatsApp Sandbox in Twilio Console');
     console.log('2. Join sandbox from your WhatsApp: send "join <keyword>" to +14155238886');
     console.log('3. Update test-whatsapp.js with your phone number');
-    console.log('4. Run: node test-whatsapp.js');
+    console.log('4. Run in bash: node test-whatsapp.js');
+    console.log('5. Start development server: npm run dev');
 }
 
 runAllChecks();

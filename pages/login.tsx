@@ -12,62 +12,122 @@ export default function Login() {
   const [userId, setUserId] = useState('');
   const router = useRouter();
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
+  // const handleLogin = async (e: React.FormEvent) => {
+  //   e.preventDefault();
+  //   setLoading(true);
+  //   setError('');
 
-    try {
-      // First try admin login
-      const adminResponse = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ phone, password, isAdmin: true }),
-      });
+  //   try {
+  //     // First try admin login
+  //     const adminResponse = await fetch('/api/auth/login', {
+  //       method: 'POST',
+  //       headers: {
+  //         'Content-Type': 'application/json',
+  //       },
+  //       body: JSON.stringify({ phone, password, isAdmin: true }),
+  //     });
 
-      const adminData = await adminResponse.json();
+  //     const adminData = await adminResponse.json();
 
-      if (adminResponse.ok && !adminData.requiresOTP) {
-        // Admin login successful
-        localStorage.setItem('token', adminData.token);
-        localStorage.setItem('user', JSON.stringify(adminData.user));
-        router.push(adminData.redirectTo || '/admin/dashboard');
-        return;
-      }
+  //     if (adminResponse.ok && !adminData.requiresOTP) {
+  //       // Admin login successful
+  //       localStorage.setItem('token', adminData.token);
+  //       localStorage.setItem('user', JSON.stringify(adminData.user));
+  //       router.push(adminData.redirectTo || '/admin/dashboard');
+  //       return;
+  //     }
 
-      // If admin login fails, try user login
-      const userResponse = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ phone, password, isAdmin: false }),
-      });
+  //     // If admin login fails, try user login
+  //     const userResponse = await fetch('/api/auth/login', {
+  //       method: 'POST',
+  //       headers: {
+  //         'Content-Type': 'application/json',
+  //       },
+  //       body: JSON.stringify({ phone, password, isAdmin: false }),
+  //     });
 
-      const userData = await userResponse.json();
+  //     const userData = await userResponse.json();
 
-      if (userResponse.ok) {
-        if (userData.requiresOTP) {
-          // User login - show OTP input
-          setShowOtpInput(true);
-          setUserId(userData.userId);
-        } else {
-          // Direct login for verified users
-          localStorage.setItem('token', userData.token);
-          localStorage.setItem('user', JSON.stringify(userData.user));
-          router.push('/');
-        }
-      } else {
-        setError(userData.message || 'Login gagal. Periksa nomor telepon dan password Anda.');
-      }
-    } catch (error) {
-      setError('Terjadi kesalahan. Silakan coba lagi.');
-    } finally {
-      setLoading(false);
+  //     if (userResponse.ok) {
+  //       if (userData.requiresOTP) {
+  //         // User login - show OTP input
+  //         setShowOtpInput(true);
+  //         setUserId(userData.userId);
+  //       } else {
+  //         // Direct login for verified users
+  //         localStorage.setItem('token', userData.token);
+  //         localStorage.setItem('user', JSON.stringify(userData.user));
+  //         router.push('/');
+  //       }
+  //     } else {
+  //       setError(userData.message || 'Login gagal. Periksa nomor telepon dan password Anda.');
+  //     }
+  //   } catch (error) {
+  //     setError('Terjadi kesalahan. Silakan coba lagi.');
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // };
+
+  // helper aman untuk parse JSON
+async function safeJson(res: Response) {
+  const text = await res.text();
+  if (!text) return {};
+  try { return JSON.parse(text); } catch { return {}; }
+}
+
+const handleLogin = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setLoading(true);
+  setError('');
+
+  try {
+    // 1) Coba admin dulu
+    const adminResponse = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, password, isAdmin: true }),
+    });
+
+    const adminData = await safeJson(adminResponse);
+
+    if (adminResponse.ok && !adminData.requiresOTP) {
+      localStorage.setItem('token', adminData.token);
+      localStorage.setItem('user', JSON.stringify(adminData.user));
+      router.push(adminData.redirectTo || '/admin/dashboard');
+      return;
     }
-  };
+
+    // NOTE: kalau 401/403 dari admin → itu normal (bukan admin). Lanjut coba user biasa.
+    // 2) Coba user biasa
+    const userResponse = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, password, isAdmin: false }),
+    });
+
+    const userData = await safeJson(userResponse);
+
+    if (userResponse.ok) {
+      if (userData.requiresOTP) {
+        setShowOtpInput(true);
+        setUserId(userData.userId || '');
+        // kalau server kirim flag waReady, bisa kamu pakai untuk nampilkan hint
+        // contoh: if (userData.waReady === false) setError('WhatsApp belum siap, OTP akan menyusul...');
+      } else {
+        localStorage.setItem('token', userData.token);
+        localStorage.setItem('user', JSON.stringify(userData.user));
+        router.push('/');
+      }
+    } else {
+      setError(userData.message || 'Login gagal. Periksa nomor telepon dan password Anda.');
+    }
+  } catch {
+    setError('Terjadi kesalahan. Silakan coba lagi.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   const handleOtpVerification = async (e: React.FormEvent) => {
     e.preventDefault();
